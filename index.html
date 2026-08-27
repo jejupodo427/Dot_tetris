@@ -1,0 +1,1358 @@
+<!DOCTYPE html>
+<html lang="ko" class="h-full bg-slate-950 text-slate-100 select-none overflow-hidden">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>8-Bit 픽셀 레트로 테트리스</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Retro Arcade Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=DungGeunMo&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'DungGeunMo', 'Press Start 2P', monospace;
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-user-select: none;
+            background-color: #080711;
+            background-image: 
+                radial-gradient(circle at 50% 50%, rgba(30, 20, 60, 0.6) 0%, rgba(5, 4, 10, 0.95) 100%),
+                linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+            background-size: 100% 100%, 20px 20px, 20px 20px;
+            overflow: hidden;
+        }
+
+        .font-pixel {
+            font-family: 'Press Start 2P', 'DungGeunMo', monospace;
+        }
+
+        .font-korean-pixel {
+            font-family: 'DungGeunMo', monospace;
+        }
+
+        /* CRT Scanline Overlay Effect */
+        .crt-overlay::before {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03));
+            z-index: 40;
+            background-size: 100% 3px, 6px 100%;
+            pointer-events: none;
+        }
+
+        /* Pixelated Arcade Border Styling */
+        .pixel-panel {
+            background: #121026;
+            border: 4px solid #3b2d54;
+            box-shadow: 
+                inset -4px -4px 0px 0px #0a0817,
+                inset 4px 4px 0px 0px #5c4782,
+                0 0 15px rgba(120, 80, 220, 0.2);
+            position: relative;
+        }
+
+        .pixel-border-yellow {
+            border-color: #facc15;
+            box-shadow: inset -4px -4px 0px 0px #a16207, inset 4px 4px 0px 0px #fef08a, 0 0 12px rgba(250, 204, 21, 0.3);
+        }
+
+        .pixel-btn {
+            image-rendering: pixelated;
+            box-shadow: inset -3px -3px 0px 0px rgba(0,0,0,0.4), inset 3px 3px 0px 0px rgba(255,255,255,0.3);
+            transition: transform 0.05s, box-shadow 0.05s;
+        }
+
+        .pixel-btn:active {
+            transform: translate(2px, 2px);
+            box-shadow: inset 2px 2px 0px 0px rgba(0,0,0,0.5);
+        }
+
+        /* Screen Shake Animation */
+        @keyframes shake {
+            0% { transform: translate(0, 0); }
+            20% { transform: translate(-4px, 4px); }
+            40% { transform: translate(4px, -2px); }
+            60% { transform: translate(-2px, -4px); }
+            80% { transform: translate(2px, 2px); }
+            100% { transform: translate(0, 0); }
+        }
+
+        .shake-effect {
+            animation: shake 0.15s ease-in-out;
+        }
+
+        /* Pixel Text Glows */
+        .pixel-text-yellow {
+            color: #facc15;
+            text-shadow: 2px 2px 0px #854d0e;
+        }
+
+        .pixel-text-cyan {
+            color: #22d3ee;
+            text-shadow: 2px 2px 0px #0e7490;
+        }
+
+        .pixel-text-pink {
+            color: #f472b6;
+            text-shadow: 2px 2px 0px #9d174d;
+        }
+
+        .pixel-text-green {
+            color: #4ade80;
+            text-shadow: 2px 2px 0px #15803d;
+        }
+
+        canvas {
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #080711;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #3b2d54;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="h-full flex flex-col justify-center items-center relative crt-overlay p-2 sm:p-4">
+
+    <!-- ==================== 1. MAIN HOME SCREEN ==================== -->
+    <div id="main-menu-view" class="w-full max-w-md mx-auto my-auto flex flex-col items-center justify-center z-20">
+        <div class="pixel-panel pixel-border-yellow w-full p-6 sm:p-8 flex flex-col items-center text-center space-y-6 rounded-lg shadow-2xl">
+            <!-- Arcade Icon Banner -->
+            <div class="relative">
+                <div class="w-20 h-20 bg-yellow-400 border-4 border-yellow-200 flex items-center justify-center text-slate-950 font-bold text-4xl shadow-lg mb-2 animate-bounce">
+                    <i class="fa-solid fa-shapes"></i>
+                </div>
+            </div>
+
+            <div>
+                <h1 class="text-2xl sm:text-3xl font-pixel pixel-text-yellow tracking-widest leading-relaxed">
+                    PIXEL TETRIS
+                </h1>
+                <p class="text-xs font-korean-pixel text-purple-300 mt-1">8-BIT CLASSIC RETRO ARCADE</p>
+            </div>
+
+            <!-- Main Menu Action Buttons -->
+            <div class="w-full space-y-3.5 pt-2">
+                <button id="menu-btn-start" class="w-full py-4 bg-yellow-400 hover:bg-yellow-300 text-slate-950 border-2 border-yellow-100 font-pixel text-xs sm:text-sm pixel-btn font-bold tracking-wider flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-play text-sm"></i> PRESS START
+                </button>
+                <button id="menu-btn-records" class="w-full py-3.5 bg-indigo-800 hover:bg-indigo-700 text-indigo-100 border-2 border-indigo-400 font-korean-pixel text-sm sm:text-base pixel-btn flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-trophy text-amber-400"></i> 플레이 기록 확인
+                </button>
+                <button id="menu-btn-settings" class="w-full py-3.5 bg-purple-900 hover:bg-purple-800 text-purple-100 border-2 border-purple-400 font-korean-pixel text-sm sm:text-base pixel-btn flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-sliders text-pink-400"></i> 환경 설정 및 조작법
+                </button>
+            </div>
+
+            <div class="text-[10px] font-korean-pixel text-slate-500 pt-2">
+                HIGH SCORE: <span id="menu-high-score" class="text-amber-400 font-pixel">0</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 2. ACTIVE GAMEPLAY SCREEN ==================== -->
+    <div id="game-view" class="w-full max-w-4xl mx-auto flex-col justify-between items-center hidden z-20 h-full">
+        <!-- Top Retro Header Bar -->
+        <header class="w-full flex justify-between items-center p-3 pixel-panel rounded-lg mb-2">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 bg-yellow-400 border-2 border-yellow-200 flex items-center justify-center text-slate-950 font-bold text-lg shadow-md">
+                    <i class="fa-solid fa-shapes"></i>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-xl font-pixel pixel-text-yellow tracking-wider">
+                        PIXEL TETRIS
+                    </h1>
+                </div>
+            </div>
+
+            <!-- Navigation Controls -->
+            <div class="flex items-center gap-2">
+                <!-- Pause Button -->
+                <button id="pause-btn" title="일시정지" class="w-10 h-10 bg-cyan-800 hover:bg-cyan-700 border-2 border-cyan-400 text-cyan-200 pixel-btn flex items-center justify-center text-base">
+                    <i id="pause-icon" class="fa-solid fa-pause"></i>
+                </button>
+                <!-- Return to Main Menu Button -->
+                <button id="home-btn" title="메인 화면으로" class="w-10 h-10 bg-pink-800 hover:bg-pink-700 border-2 border-pink-400 text-pink-200 pixel-btn flex items-center justify-center text-base">
+                    <i class="fa-solid fa-house"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Dashboard Area -->
+        <main id="game-main" class="w-full my-auto flex flex-col md:flex-row justify-center items-center md:items-start gap-4">
+            
+            <!-- Left Sidebar: Hold Piece & Statistics -->
+            <div class="w-full md:w-44 flex md:flex-col justify-between gap-3">
+                <!-- Player Name Box -->
+                <div class="flex-1 md:flex-initial pixel-panel p-3 flex flex-col items-center">
+                    <span class="text-[10px] font-pixel text-yellow-400 mb-1">PLAYER</span>
+                    <span id="display-player-name" class="text-xs font-pixel text-cyan-300 truncate max-w-[120px] text-center">PLAYER 1</span>
+                </div>
+
+                <!-- HOLD Box -->
+                <div class="flex-1 md:flex-initial pixel-panel p-3 flex flex-col items-center">
+                    <span class="text-xs font-pixel pixel-text-pink mb-2">HOLD</span>
+                    <div class="p-1 bg-slate-950 border-2 border-slate-800 rounded">
+                        <canvas id="hold-canvas" width="96" height="96"></canvas>
+                    </div>
+                </div>
+
+                <!-- Score Box -->
+                <div class="flex-1 md:flex-initial pixel-panel p-3 flex flex-col gap-2">
+                    <div>
+                        <span class="text-[10px] font-pixel text-yellow-400 block mb-1">HIGH SCORE</span>
+                        <span id="high-score" class="text-lg font-pixel text-amber-300">0</span>
+                    </div>
+                    <div class="border-t-2 border-purple-950 pt-2">
+                        <span class="text-[10px] font-pixel text-cyan-400 block mb-1">SCORE</span>
+                        <span id="score" class="text-lg font-pixel text-white">0</span>
+                    </div>
+                </div>
+
+                <!-- Stats Box -->
+                <div class="flex-1 md:flex-initial pixel-panel p-3 flex flex-row md:flex-col justify-between md:justify-start gap-2">
+                    <div>
+                        <span class="text-[10px] font-pixel text-purple-400 block mb-1">STAGE</span>
+                        <span id="level" class="text-base font-pixel text-purple-300">1</span>
+                    </div>
+                    <div class="md:border-t-2 md:border-purple-950 md:pt-2">
+                        <span class="text-[10px] font-pixel text-green-400 block mb-1">LINES</span>
+                        <span id="lines" class="text-base font-pixel text-green-300">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Center Canvas Frame (Main Playing Grid) -->
+            <div class="relative pixel-panel pixel-border-yellow p-2 flex flex-col items-center justify-center bg-slate-950">
+                <canvas id="tetris-canvas" width="300" height="600" class="block bg-slate-950 rounded"></canvas>
+                
+                <!-- Game Over / Pause Overlay -->
+                <div id="game-overlay" class="absolute inset-0 bg-slate-950/90 backdrop-blur-sm flex flex-col items-center justify-center text-center p-4 z-30 hidden">
+                    <div class="w-16 h-16 bg-yellow-400 border-4 border-yellow-200 flex items-center justify-center mb-4 text-3xl text-slate-950 shadow-lg">
+                        <i class="fa-solid fa-gamepad"></i>
+                    </div>
+                    <h2 id="overlay-title" class="text-2xl font-pixel pixel-text-yellow mb-3">
+                        PAUSED
+                    </h2>
+                    <p id="overlay-subtitle" class="text-sm font-korean-pixel text-purple-200 mb-6 leading-relaxed max-w-xs">
+                        게임이 일시정지 되었습니다.
+                    </p>
+                    <div class="w-full max-w-xs space-y-3">
+                        <button id="start-btn" class="w-full py-3.5 bg-yellow-400 hover:bg-yellow-300 text-slate-950 border-2 border-yellow-100 font-pixel text-xs pixel-btn cursor-pointer font-bold tracking-wider">
+                            RESUME
+                        </button>
+                        <button id="overlay-home-btn" class="w-full py-3 bg-pink-800 hover:bg-pink-700 text-white border-2 border-pink-400 font-korean-pixel text-sm pixel-btn cursor-pointer font-bold">
+                            메인 화면으로
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Sidebar: Next Pieces -->
+            <div class="w-full md:w-44 flex md:flex-col justify-between gap-3">
+                <!-- NEXT Box -->
+                <div class="w-full pixel-panel p-3 flex flex-col items-center">
+                    <span class="text-xs font-pixel pixel-text-cyan mb-2">NEXT</span>
+                    <div class="p-1 bg-slate-950 border-2 border-slate-800 rounded">
+                        <canvas id="next-canvas" width="96" height="216"></canvas>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Mobile Controller Overlay (Arcade Handheld Style) -->
+        <div class="w-full max-w-md mx-auto md:hidden pixel-panel p-2 flex flex-col gap-2 z-20 mt-1">
+            <!-- Top Action Buttons -->
+            <div class="grid grid-cols-3 gap-2">
+                <button id="btn-touch-hold" class="py-2.5 bg-purple-900 active:bg-purple-800 border-2 border-purple-500 rounded text-xs font-pixel text-purple-200 flex flex-col items-center justify-center gap-1 pixel-btn">
+                    <i class="fa-solid fa-hand text-sm text-purple-300"></i>
+                    <span class="text-[9px]">HOLD</span>
+                </button>
+                <button id="btn-touch-rotate" class="py-2.5 bg-indigo-900 active:bg-indigo-800 border-2 border-indigo-500 rounded text-xs font-pixel text-indigo-200 flex flex-col items-center justify-center gap-1 pixel-btn">
+                    <i class="fa-solid fa-rotate-right text-sm text-indigo-300"></i>
+                    <span class="text-[9px]">ROTATE</span>
+                </button>
+                <button id="btn-touch-harddrop" class="py-2.5 bg-pink-900 active:bg-pink-800 border-2 border-pink-500 rounded text-xs font-pixel text-pink-200 flex flex-col items-center justify-center gap-1 pixel-btn">
+                    <i class="fa-solid fa-angles-down text-sm text-pink-300"></i>
+                    <span class="text-[9px]">DROP</span>
+                </button>
+            </div>
+
+            <!-- D-Pad Directional Buttons -->
+            <div class="grid grid-cols-3 gap-2">
+                <button id="btn-touch-left" class="py-3 bg-slate-800 active:bg-slate-700 border-2 border-slate-600 rounded text-xl text-cyan-400 flex items-center justify-center pixel-btn">
+                    <i class="fa-solid fa-caret-left"></i>
+                </button>
+                <button id="btn-touch-down" class="py-3 bg-slate-800 active:bg-slate-700 border-2 border-slate-600 rounded text-xl text-cyan-400 flex items-center justify-center pixel-btn">
+                    <i class="fa-solid fa-caret-down"></i>
+                </button>
+                <button id="btn-touch-right" class="py-3 bg-slate-800 active:bg-slate-700 border-2 border-slate-600 rounded text-xl text-cyan-400 flex items-center justify-center pixel-btn">
+                    <i class="fa-solid fa-caret-right"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 3. RECORDS MODAL ==================== -->
+    <div id="records-modal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md hidden items-center justify-center z-50 p-4">
+        <div class="pixel-panel pixel-border-yellow max-w-lg w-full p-5 space-y-4 rounded-lg flex flex-col max-h-[85vh]">
+            <div class="flex justify-between items-center border-b-2 border-purple-900 pb-3">
+                <h3 class="font-pixel text-xs pixel-text-yellow flex items-center gap-2">
+                    <i class="fa-solid fa-trophy text-amber-400"></i> PLAY RECORDS
+                </h3>
+                <button id="close-records-btn" class="text-slate-400 hover:text-white">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Records List / Table -->
+            <div class="flex-1 overflow-y-auto pr-1">
+                <table class="w-full text-left font-korean-pixel text-xs text-slate-300 border-collapse">
+                    <thead>
+                        <tr class="border-b border-purple-900 text-purple-300 font-pixel text-[10px]">
+                            <th class="p-2">선수 / 일자</th>
+                            <th class="p-2 text-right">SCORE</th>
+                            <th class="p-2 text-right">STAGE</th>
+                            <th class="p-2 text-right">LINES</th>
+                        </tr>
+                    </thead>
+                    <tbody id="records-table-body">
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+                <div id="no-records-msg" class="text-center py-8 text-slate-500 font-korean-pixel text-sm hidden">
+                    저장된 플레이 기록이 없습니다.
+                </div>
+            </div>
+
+            <div class="flex gap-2 pt-2 border-t border-purple-950">
+                <button id="clear-records-btn" class="px-3 py-2 bg-red-950 hover:bg-red-900 border border-red-700 text-red-300 text-xs font-korean-pixel pixel-btn rounded">
+                    기록 초기화
+                </button>
+                <button id="modal-records-ok-btn" class="flex-1 py-2.5 bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-pixel text-xs pixel-btn font-bold">
+                    BACK
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 3.5 PLAYER NAME ENTRY MODAL ==================== -->
+    <div id="name-modal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md hidden items-center justify-center z-50 p-4">
+        <div class="pixel-panel pixel-border-yellow max-w-sm w-full p-6 space-y-5 rounded-lg flex flex-col items-center text-center">
+            <div class="w-14 h-14 bg-yellow-400 border-2 border-yellow-100 flex items-center justify-center text-slate-950 font-bold text-2xl shadow-lg animate-pulse">
+                <i class="fa-solid fa-user-ninja"></i>
+            </div>
+            <div>
+                <h3 class="font-pixel text-sm pixel-text-yellow tracking-wider mb-1">ENTER PLAYER NAME</h3>
+                <p class="text-xs font-korean-pixel text-purple-300">대결에 참가할 플레이어 이름을 입력하세요</p>
+            </div>
+            
+            <div class="w-full">
+                <input type="text" id="player-name-input" maxlength="10" placeholder="NAME (최대 10자)" value="PLAYER 1"
+                    class="w-full py-3 px-4 bg-slate-900 border-2 border-purple-500 rounded text-center font-pixel text-amber-300 text-sm focus:outline-none focus:border-yellow-400 uppercase tracking-widest shadow-inner">
+            </div>
+
+            <div class="w-full space-y-2 pt-2">
+                <button id="confirm-start-btn" class="w-full py-3.5 bg-yellow-400 hover:bg-yellow-300 text-slate-950 border-2 border-yellow-100 font-pixel text-xs pixel-btn font-bold tracking-wider flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-play"></i> START GAME
+                </button>
+                <button id="cancel-name-btn" class="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600 font-korean-pixel text-xs pixel-btn rounded">
+                    취소
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 4. SETTINGS MODAL ==================== -->
+    <div id="settings-modal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md hidden items-center justify-center z-50 p-4">
+        <div class="pixel-panel pixel-border-yellow max-w-md w-full p-5 space-y-5 rounded-lg max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b-2 border-purple-900 pb-3">
+                <h3 class="font-pixel text-xs pixel-text-yellow flex items-center gap-2">
+                    <i class="fa-solid fa-sliders"></i> SETTINGS & CONTROLS
+                </h3>
+                <button id="close-settings-btn" class="text-slate-400 hover:text-white">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Audio Settings Section -->
+            <div class="space-y-3 font-korean-pixel text-xs text-slate-200">
+                <div class="text-amber-300 font-pixel text-[10px] border-b border-slate-800 pb-1">[사운드 설정]</div>
+                
+                <!-- SFX Toggle & Volume -->
+                <div class="bg-slate-900/80 p-3 rounded border border-slate-800 space-y-2">
+                    <div class="flex justify-between items-center">
+                        <span class="flex items-center gap-2">
+                            <i class="fa-solid fa-volume-high text-amber-400"></i> 효과음 (SFX)
+                        </span>
+                        <button id="setting-sfx-toggle" class="px-3 py-1 bg-indigo-800 text-indigo-100 border border-indigo-400 text-xs pixel-btn font-pixel">
+                            ON
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-[10px] text-slate-400">볼륨</span>
+                        <input type="range" id="setting-sfx-vol" min="0" max="100" value="80" class="w-full accent-indigo-500 cursor-pointer">
+                    </div>
+                </div>
+
+                <!-- BGM Toggle & Volume -->
+                <div class="bg-slate-900/80 p-3 rounded border border-slate-800 space-y-2">
+                    <div class="flex justify-between items-center">
+                        <span class="flex items-center gap-2">
+                            <i class="fa-solid fa-music text-pink-400"></i> 배경음악 (BGM)
+                        </span>
+                        <button id="setting-bgm-toggle" class="px-3 py-1 bg-purple-900 text-purple-100 border border-purple-400 text-xs pixel-btn font-pixel">
+                            ON
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-[10px] text-slate-400">볼륨</span>
+                        <input type="range" id="setting-bgm-vol" min="0" max="100" value="50" class="w-full accent-pink-500 cursor-pointer">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Control Instructions Section -->
+            <div class="space-y-2 font-korean-pixel text-xs text-slate-300">
+                <div class="text-cyan-300 font-pixel text-[10px] border-b border-slate-800 pb-1">[키보드 조작 방법]</div>
+                <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+                    <div class="flex justify-between bg-slate-900 p-2 border border-slate-800 rounded"><span>좌/우 이동</span><span class="text-cyan-300 font-bold">← / →</span></div>
+                    <div class="flex justify-between bg-slate-900 p-2 border border-slate-800 rounded"><span>블록 회전</span><span class="text-cyan-300 font-bold">↑ / Z</span></div>
+                    <div class="flex justify-between bg-slate-900 p-2 border border-slate-800 rounded"><span>소프트 드롭</span><span class="text-cyan-300 font-bold">↓</span></div>
+                    <div class="flex justify-between bg-slate-900 p-2 border border-slate-800 rounded"><span>하드 드롭</span><span class="text-cyan-300 font-bold">Space</span></div>
+                    <div class="flex justify-between bg-slate-900 p-2 border border-slate-800 rounded"><span>블록 홀드</span><span class="text-cyan-300 font-bold">C / Shift</span></div>
+                    <div class="flex justify-between bg-slate-900 p-2 border border-slate-800 rounded"><span>일시정지</span><span class="text-cyan-300 font-bold">P / Esc</span></div>
+                </div>
+            </div>
+
+            <button id="modal-settings-ok-btn" class="w-full py-3 bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-pixel text-xs pixel-btn font-bold">
+                SAVE & BACK
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- AUDIO SETTINGS & SYNTHESIZER ---
+        let soundEnabled = true;
+        let sfxVolume = 0.8;
+        let bgmEnabled = true;
+        let bgmVolume = 0.6;
+
+        let audioCtx = null;
+        let bgmInterval = null;
+        let bgmNoteIndex = 0;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
+        }
+
+        // Global User Interaction Audio Unlocker (Resolves Browser Autoplay Restrictions)
+        function unlockAudio() {
+            initAudio();
+            if (bgmEnabled && !bgmInterval) {
+                toggleBGM(true);
+            }
+            document.removeEventListener('click', unlockAudio);
+            document.removeEventListener('keydown', unlockAudio);
+            document.removeEventListener('touchstart', unlockAudio);
+        }
+        document.addEventListener('click', unlockAudio);
+        document.addEventListener('keydown', unlockAudio);
+        document.addEventListener('touchstart', unlockAudio);
+
+        // Play Chiptune Sound FX
+        function playSound(type) {
+            if (!soundEnabled || !audioCtx || sfxVolume <= 0) return;
+            try {
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                const vol = sfxVolume * 0.15;
+
+                if (type === 'move') {
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(160, now);
+                    osc.frequency.setValueAtTime(240, now + 0.03);
+                    gain.gain.setValueAtTime(vol, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.05);
+                    osc.start(now);
+                    osc.stop(now + 0.05);
+                } else if (type === 'rotate') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(300, now);
+                    osc.frequency.setValueAtTime(450, now + 0.04);
+                    gain.gain.setValueAtTime(vol * 1.2, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.06);
+                    osc.start(now);
+                    osc.stop(now + 0.06);
+                } else if (type === 'drop') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(220, now);
+                    osc.frequency.exponentialRampToValueAtTime(50, now + 0.08);
+                    gain.gain.setValueAtTime(vol * 1.5, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.08);
+                    osc.start(now);
+                    osc.stop(now + 0.08);
+                } else if (type === 'clear') {
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(523.25, now); // C5
+                    osc.frequency.setValueAtTime(659.25, now + 0.06); // E5
+                    osc.frequency.setValueAtTime(783.99, now + 0.12); // G5
+                    gain.gain.setValueAtTime(vol * 1.2, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.22);
+                    osc.start(now);
+                    osc.stop(now + 0.22);
+                } else if (type === 'tetris') {
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(440, now); // A4
+                    osc.frequency.setValueAtTime(554.37, now + 0.07); // C#5
+                    osc.frequency.setValueAtTime(659.25, now + 0.14); // E5
+                    osc.frequency.setValueAtTime(880, now + 0.21); // A5
+                    gain.gain.setValueAtTime(vol * 1.8, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.35);
+                    osc.start(now);
+                    osc.stop(now + 0.35);
+                } else if (type === 'gameover') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(330, now);
+                    osc.frequency.linearRampToValueAtTime(110, now + 0.5);
+                    gain.gain.setValueAtTime(vol * 1.8, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.5);
+                    osc.start(now);
+                    osc.stop(now + 0.5);
+                }
+            } catch (e) {
+                console.warn("Audio play error:", e);
+            }
+        }
+
+        // 8-Bit Chiptune Tetris BGM Loop
+        const bgmNotes = [
+            { note: 659.25, duration: 200 }, { note: 493.88, duration: 100 }, { note: 523.25, duration: 100 },
+            { note: 587.33, duration: 200 }, { note: 523.25, duration: 100 }, { note: 493.88, duration: 100 },
+            { note: 440.00, duration: 200 }, { note: 440.00, duration: 100 }, { note: 523.25, duration: 100 },
+            { note: 659.25, duration: 200 }, { note: 587.33, duration: 100 }, { note: 523.25, duration: 100 },
+            { note: 493.88, duration: 300 }, { note: 523.25, duration: 100 }, { note: 587.33, duration: 200 },
+            { note: 659.25, duration: 200 }, { note: 523.25, duration: 200 }, { note: 440.00, duration: 200 },
+            { note: 440.00, duration: 400 }
+        ];
+
+        function playBGMStep() {
+            if (!bgmEnabled || !audioCtx || bgmVolume <= 0) return;
+            try {
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                const item = bgmNotes[bgmNoteIndex];
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(item.note, now);
+                const vol = bgmVolume * 0.12;
+                gain.gain.setValueAtTime(vol, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + (item.duration / 1000) * 0.95);
+                
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                
+                osc.start(now);
+                osc.stop(now + item.duration / 1000);
+
+                bgmNoteIndex = (bgmNoteIndex + 1) % bgmNotes.length;
+            } catch (e) {}
+        }
+
+        function toggleBGM(enable) {
+            bgmEnabled = enable;
+            if (bgmInterval) {
+                clearInterval(bgmInterval);
+                bgmInterval = null;
+            }
+            if (bgmEnabled) {
+                initAudio();
+                bgmNoteIndex = 0;
+                bgmInterval = setInterval(playBGMStep, 220);
+            }
+        }
+
+        // --- TETRIS GAME CONSTANTS & PIXEL PALETTE ---
+        const COLS = 10;
+        const ROWS = 20;
+        const BLOCK_SIZE = 30;
+
+        const PIXEL_PALETTE = [
+            null,
+            { main: '#00f0ff', highlight: '#e0ffff', shadow: '#0088aa' }, // I: Cyan
+            { main: '#0044ff', highlight: '#88aaff', shadow: '#001188' }, // J: Blue
+            { main: '#ffaa00', highlight: '#ffdd88', shadow: '#995500' }, // L: Orange
+            { main: '#ffdd00', highlight: '#ffffaa', shadow: '#998800' }, // O: Yellow
+            { main: '#00ff66', highlight: '#aa88ff', shadow: '#008833' }, // S: Green
+            { main: '#aa00ff', highlight: '#dd88ff', shadow: '#550099' }, // T: Purple
+            { main: '#ff0055', highlight: '#ff88aa', shadow: '#880022' }  // Z: Red
+        ];
+
+        const TETRIMINOS = {
+            'I': [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],
+            'J': [[2,0,0],[2,2,2],[0,0,0]],
+            'L': [[0,0,3],[3,3,3],[0,0,0]],
+            'O': [[4,4],[4,4]],
+            'S': [[0,5,5],[5,5,0],[0,0,0]],
+            'T': [[0,6,0],[6,6,6],[0,0,0]],
+            'Z': [[7,7,0],[0,7,7],[0,0,0]]
+        };
+
+        // --- CANVAS REFERENCES ---
+        const mainCanvas = document.getElementById('tetris-canvas');
+        const ctx = mainCanvas.getContext('2d');
+        const holdCanvas = document.getElementById('hold-canvas');
+        const holdCtx = holdCanvas.getContext('2d');
+        const nextCanvas = document.getElementById('next-canvas');
+        const nextCtx = nextCanvas.getContext('2d');
+
+        // Game State Variables
+        let board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+        let score = 0;
+        let lines = 0;
+        let level = 1;
+        let highScore = parseInt(localStorage.getItem('pixel_tetris_high') || '0', 10);
+        let recordsLog = JSON.parse(localStorage.getItem('pixel_tetris_history') || '[]');
+        let currentPlayerName = localStorage.getItem('pixel_tetris_player_name') || 'PLAYER 1';
+
+        // Game Loop & Play State Flags
+        let isRunning = false;
+        let isPaused = false;
+        let isGameOver = false;
+        let dropCounter = 0;
+        let dropInterval = 1000;
+        let lastTime = 0;
+        let currentPiece = null;
+        let nextPieces = [];
+        let holdPiece = null;
+        let canHold = true;
+        let particles = [];
+        let pieceBag = [];
+
+        // Update Highscore Displays
+        function updateHighScoreDisplays() {
+            document.getElementById('high-score').textContent = highScore;
+            document.getElementById('menu-high-score').textContent = highScore;
+        }
+        updateHighScoreDisplays();
+
+        // --- DRAW ENGINE ---
+        function drawPixelBlock(targetCtx, x, y, colorIndex, size = BLOCK_SIZE, isGhost = false) {
+            if (!colorIndex) return;
+            const color = PIXEL_PALETTE[colorIndex];
+
+            if (isGhost) {
+                targetCtx.strokeStyle = color.main;
+                targetCtx.lineWidth = 2;
+                targetCtx.strokeRect(x * size + 2, y * size + 2, size - 4, size - 4);
+                
+                targetCtx.fillStyle = color.main;
+                targetCtx.globalAlpha = 0.2;
+                targetCtx.fillRect(x * size + 2, y * size + 2, size - 4, size - 4);
+                targetCtx.globalAlpha = 1.0;
+                return;
+            }
+
+            targetCtx.fillStyle = '#080711';
+            targetCtx.fillRect(x * size, y * size, size, size);
+
+            targetCtx.fillStyle = color.main;
+            targetCtx.fillRect(x * size + 2, y * size + 2, size - 4, size - 4);
+
+            targetCtx.fillStyle = color.highlight;
+            targetCtx.fillRect(x * size + 2, y * size + 2, size - 4, 3);
+            targetCtx.fillRect(x * size + 2, y * size + 2, 3, size - 4);
+
+            targetCtx.fillStyle = color.shadow;
+            targetCtx.fillRect(x * size + 2, y * size + size - 5, size - 4, 3);
+            targetCtx.fillRect(x * size + size - 5, y * size + 2, 3, size - 4);
+
+            targetCtx.fillStyle = '#ffffff';
+            targetCtx.fillRect(x * size + 6, y * size + 6, 3, 3);
+        }
+
+        function createLineClearParticles(rowY) {
+            for (let x = 0; x < COLS; x++) {
+                const colorIdx = board[rowY][x] || 1;
+                for (let i = 0; i < 4; i++) {
+                    particles.push({
+                        x: x * BLOCK_SIZE + BLOCK_SIZE / 2,
+                        y: rowY * BLOCK_SIZE + BLOCK_SIZE / 2,
+                        vx: (Math.random() - 0.5) * 12,
+                        vy: (Math.random() - 0.5) * 12 - 2,
+                        size: Math.floor(Math.random() * 5) + 3,
+                        color: PIXEL_PALETTE[colorIdx].main,
+                        life: 1.0
+                    });
+                }
+            }
+        }
+
+        function updateAndDrawParticles() {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.4;
+                p.life -= 0.04;
+
+                if (p.life <= 0) {
+                    particles.splice(i, 1);
+                } else {
+                    ctx.fillStyle = p.color;
+                    ctx.globalAlpha = p.life;
+                    ctx.fillRect(p.x, p.y, p.size, p.size);
+                    ctx.globalAlpha = 1.0;
+                }
+            }
+        }
+
+        function generateBag() {
+            const types = ['I', 'J', 'L', 'O', 'S', 'T', 'Z'];
+            for (let i = types.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [types[i], types[j]] = [types[j], types[i]];
+            }
+            return types;
+        }
+
+        function getNextPieceType() {
+            if (pieceBag.length === 0) pieceBag = generateBag();
+            return pieceBag.pop();
+        }
+
+        function createPiece(type) {
+            return {
+                type: type,
+                matrix: TETRIMINOS[type].map(row => [...row]),
+                x: Math.floor((COLS - TETRIMINOS[type][0].length) / 2),
+                y: 0
+            };
+        }
+
+        function initPieceQueue() {
+            pieceBag = generateBag();
+            nextPieces = [getNextPieceType(), getNextPieceType(), getNextPieceType()];
+        }
+
+        function checkCollision(piece, offsetX = 0, offsetY = 0, testMatrix = null) {
+            const matrix = testMatrix || piece.matrix;
+            for (let r = 0; r < matrix.length; r++) {
+                for (let c = 0; c < matrix[r].length; c++) {
+                    if (matrix[r][c] !== 0) {
+                        const newX = piece.x + c + offsetX;
+                        const newY = piece.y + r + offsetY;
+
+                        if (newX < 0 || newX >= COLS || newY >= ROWS) return true;
+                        if (newY >= 0 && board[newY][newX] !== 0) return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        function getGhostY() {
+            if (!currentPiece) return 0;
+            let ghostY = currentPiece.y;
+            while (!checkCollision(currentPiece, 0, ghostY - currentPiece.y + 1)) {
+                ghostY++;
+            }
+            return ghostY;
+        }
+
+        function moveLeft() {
+            if (!checkCollision(currentPiece, -1, 0)) {
+                currentPiece.x--;
+                playSound('move');
+            }
+        }
+
+        function moveRight() {
+            if (!checkCollision(currentPiece, 1, 0)) {
+                currentPiece.x++;
+                playSound('move');
+            }
+        }
+
+        function rotatePiece() {
+            const matrix = currentPiece.matrix;
+            const N = matrix.length;
+            const rotated = Array.from({ length: N }, () => Array(N).fill(0));
+
+            for (let r = 0; r < N; r++) {
+                for (let c = 0; c < N; c++) {
+                    rotated[c][N - 1 - r] = matrix[r][c];
+                }
+            }
+
+            const kickOffsets = [0, 1, -1, 2, -2];
+            for (let offset of kickOffsets) {
+                if (!checkCollision(currentPiece, offset, 0, rotated)) {
+                    currentPiece.matrix = rotated;
+                    currentPiece.x += offset;
+                    playSound('rotate');
+                    return;
+                }
+            }
+        }
+
+        function softDrop() {
+            if (!checkCollision(currentPiece, 0, 1)) {
+                currentPiece.y++;
+                score += 1;
+                updateScoreUI();
+                return true;
+            } else {
+                lockPiece();
+                return false;
+            }
+        }
+
+        function hardDrop() {
+            if (!currentPiece) return;
+            let dropDist = 0;
+            while (!checkCollision(currentPiece, 0, 1)) {
+                currentPiece.y++;
+                dropDist++;
+            }
+            score += dropDist * 2;
+            playSound('drop');
+
+            const mainContainer = document.getElementById('game-main');
+            mainContainer.classList.remove('shake-effect');
+            void mainContainer.offsetWidth;
+            mainContainer.classList.add('shake-effect');
+
+            lockPiece();
+        }
+
+        function holdCurrentPiece() {
+            if (!canHold || !currentPiece) return;
+            playSound('move');
+            const typeToHold = currentPiece.type;
+
+            if (holdPiece === null) {
+                holdPiece = typeToHold;
+                spawnPiece();
+            } else {
+                const temp = holdPiece;
+                holdPiece = typeToHold;
+                currentPiece = createPiece(temp);
+            }
+
+            canHold = false;
+            updatePreviewsUI();
+        }
+
+        function lockPiece() {
+            currentPiece.matrix.forEach((row, r) => {
+                row.forEach((val, c) => {
+                    if (val !== 0) {
+                        const boardY = currentPiece.y + r;
+                        const boardX = currentPiece.x + c;
+                        if (boardY >= 0 && boardY < ROWS) {
+                            board[boardY][boardX] = val;
+                        }
+                    }
+                });
+            });
+
+            clearLines();
+            canHold = true;
+            spawnPiece();
+        }
+
+        function clearLines() {
+            let linesCleared = 0;
+            for (let r = ROWS - 1; r >= 0; r--) {
+                if (board[r].every(cell => cell !== 0)) {
+                    createLineClearParticles(r);
+                    board.splice(r, 1);
+                    board.unshift(Array(COLS).fill(0));
+                    linesCleared++;
+                    r++;
+                }
+            }
+
+            if (linesCleared > 0) {
+                lines += linesCleared;
+                const basePoints = [0, 100, 300, 500, 800];
+                score += (basePoints[linesCleared] || 0) * level;
+
+                if (linesCleared === 4) playSound('tetris');
+                else playSound('clear');
+
+                const newLevel = Math.floor(lines / 10) + 1;
+                if (newLevel !== level) {
+                    level = newLevel;
+                    dropInterval = Math.max(80, 1000 - (level - 1) * 85);
+                }
+
+                if (score > highScore) {
+                    highScore = score;
+                    localStorage.setItem('pixel_tetris_high', highScore.toString());
+                }
+
+                updateScoreUI();
+                updateHighScoreDisplays();
+            }
+        }
+
+        function spawnPiece() {
+            const nextType = nextPieces.shift();
+            nextPieces.push(getNextPieceType());
+            updatePreviewsUI();
+
+            currentPiece = createPiece(nextType);
+            if (checkCollision(currentPiece, 0, 0)) {
+                handleGameOver();
+            }
+        }
+
+        function updateScoreUI() {
+            document.getElementById('score').textContent = score;
+            document.getElementById('lines').textContent = lines;
+            document.getElementById('level').textContent = level;
+            document.getElementById('high-score').textContent = highScore;
+        }
+
+        function drawMiniPiece(targetCtx, type, offsetY = 0) {
+            if (!type) return;
+            const matrix = TETRIMINOS[type];
+            const miniSize = 20;
+            const offsetX = (targetCtx.canvas.width - matrix[0].length * miniSize) / 2;
+
+            matrix.forEach((row, r) => {
+                row.forEach((val, c) => {
+                    if (val !== 0) {
+                        drawPixelBlock(targetCtx, (offsetX / miniSize) + c, (offsetY / miniSize) + r, val, miniSize);
+                    }
+                });
+            });
+        }
+
+        function updatePreviewsUI() {
+            holdCtx.fillStyle = '#080711';
+            holdCtx.fillRect(0, 0, holdCanvas.width, holdCanvas.height);
+            if (holdPiece) {
+                const offsetY = (holdCanvas.height - TETRIMINOS[holdPiece].length * 20) / 2;
+                drawMiniPiece(holdCtx, holdPiece, offsetY);
+            }
+
+            nextCtx.fillStyle = '#080711';
+            nextCtx.fillRect(0, 0, nextCanvas.width, nextCanvas.height);
+            nextPieces.forEach((type, idx) => {
+                drawMiniPiece(nextCtx, type, 12 + idx * 68);
+            });
+        }
+
+        function render() {
+            ctx.fillStyle = '#080711';
+            ctx.fillRect(0, 0, mainCanvas.width, mainCanvas.height);
+
+            ctx.strokeStyle = '#18132e';
+            ctx.lineWidth = 1;
+            for (let x = 0; x <= COLS; x++) {
+                ctx.beginPath();
+                ctx.moveTo(x * BLOCK_SIZE, 0);
+                ctx.lineTo(x * BLOCK_SIZE, mainCanvas.height);
+                ctx.stroke();
+            }
+            for (let y = 0; y <= ROWS; y++) {
+                ctx.beginPath();
+                ctx.moveTo(0, y * BLOCK_SIZE);
+                ctx.lineTo(mainCanvas.width, y * BLOCK_SIZE);
+                ctx.stroke();
+            }
+
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    if (board[r][c] !== 0) {
+                        drawPixelBlock(ctx, c, r, board[r][c]);
+                    }
+                }
+            }
+
+            if (currentPiece && isRunning && !isPaused) {
+                const ghostY = getGhostY();
+
+                currentPiece.matrix.forEach((row, r) => {
+                    row.forEach((val, c) => {
+                        if (val !== 0) {
+                            const gy = ghostY + r;
+                            const gx = currentPiece.x + c;
+                            if (gy >= 0 && gy < ROWS) {
+                                drawPixelBlock(ctx, gx, gy, val, BLOCK_SIZE, true);
+                            }
+                        }
+                    });
+                });
+
+                currentPiece.matrix.forEach((row, r) => {
+                    row.forEach((val, c) => {
+                        if (val !== 0) {
+                            const py = currentPiece.y + r;
+                            const px = currentPiece.x + c;
+                            if (py >= 0 && py < ROWS) {
+                                drawPixelBlock(ctx, px, py, val, BLOCK_SIZE, false);
+                            }
+                        }
+                    });
+                });
+            }
+
+            updateAndDrawParticles();
+        }
+
+        function gameLoop(time = 0) {
+            if (isRunning && !isPaused) {
+                const deltaTime = time - lastTime;
+                lastTime = time;
+
+                dropCounter += deltaTime;
+                if (dropCounter > dropInterval) {
+                    softDrop();
+                    dropCounter = 0;
+                }
+            } else {
+                lastTime = time;
+            }
+
+            render();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function startGame() {
+            initAudio();
+            if (bgmEnabled) {
+                toggleBGM(true);
+            }
+            document.getElementById('display-player-name').textContent = currentPlayerName;
+            board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+            score = 0;
+            lines = 0;
+            level = 1;
+            dropInterval = 1000;
+            holdPiece = null;
+            canHold = true;
+            particles = [];
+            isGameOver = false;
+            isPaused = false;
+            isRunning = true;
+
+            updateScoreUI();
+            initPieceQueue();
+            updatePreviewsUI();
+            spawnPiece();
+
+            showScreen('game');
+            document.getElementById('game-overlay').classList.add('hidden');
+            lastTime = performance.now();
+            dropCounter = 0;
+        }
+
+        function togglePause() {
+            if (!isRunning || isGameOver) return;
+            isPaused = !isPaused;
+
+            const overlay = document.getElementById('game-overlay');
+            const title = document.getElementById('overlay-title');
+            const subtitle = document.getElementById('overlay-subtitle');
+            const btn = document.getElementById('start-btn');
+            const pauseIcon = document.getElementById('pause-icon');
+
+            if (isPaused) {
+                if (bgmInterval) { clearInterval(bgmInterval); bgmInterval = null; }
+                pauseIcon.className = 'fa-solid fa-play';
+                title.textContent = 'PAUSED';
+                subtitle.textContent = '게임이 일시정지 되었습니다.';
+                btn.textContent = 'RESUME';
+                overlay.classList.remove('hidden');
+            } else {
+                if (bgmEnabled) toggleBGM(true);
+                pauseIcon.className = 'fa-solid fa-pause';
+                overlay.classList.add('hidden');
+                lastTime = performance.now();
+            }
+        }
+
+        function handleGameOver() {
+            isRunning = false;
+            isGameOver = true;
+            if (bgmInterval) { clearInterval(bgmInterval); bgmInterval = null; }
+            playSound('gameover');
+
+            // Save Record Log
+            savePlayRecord(score, level, lines);
+
+            const overlay = document.getElementById('game-overlay');
+            const title = document.getElementById('overlay-title');
+            const subtitle = document.getElementById('overlay-subtitle');
+            const btn = document.getElementById('start-btn');
+
+            title.textContent = 'GAME OVER';
+            subtitle.innerHTML = `FINAL SCORE: <strong class="text-yellow-400 font-pixel">${score}</strong>`;
+            btn.textContent = 'PLAY AGAIN';
+
+            overlay.classList.remove('hidden');
+        }
+
+        // --- PLAY HISTORY RECORD MANAGEMENT ---
+        function savePlayRecord(finalScore, finalLevel, finalLines) {
+            const now = new Date();
+            const dateStr = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            
+            recordsLog.unshift({
+                player: currentPlayerName,
+                date: dateStr,
+                score: finalScore,
+                level: finalLevel,
+                lines: finalLines
+            });
+
+            // Keep top 20 recent records
+            if (recordsLog.length > 20) recordsLog.pop();
+            localStorage.setItem('pixel_tetris_history', JSON.stringify(recordsLog));
+        }
+
+        function renderRecordsTable() {
+            const tbody = document.getElementById('records-table-body');
+            const emptyMsg = document.getElementById('no-records-msg');
+            tbody.innerHTML = '';
+
+            if (recordsLog.length === 0) {
+                emptyMsg.classList.remove('hidden');
+                return;
+            }
+
+            emptyMsg.classList.add('hidden');
+            recordsLog.forEach((item) => {
+                const tr = document.createElement('tr');
+                tr.className = 'border-b border-purple-950/60 hover:bg-purple-900/30';
+                const pName = item.player || 'PLAYER';
+                tr.innerHTML = `
+                    <td class="p-2 text-slate-300">
+                        <div class="font-pixel text-amber-300 text-[11px]">${pName}</div>
+                        <div class="text-[10px] text-slate-500">${item.date}</div>
+                    </td>
+                    <td class="p-2 text-right font-pixel text-yellow-300">${item.score}</td>
+                    <td class="p-2 text-right text-purple-300">ST.${item.level}</td>
+                    <td class="p-2 text-right text-green-300">${item.lines}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // --- NAVIGATION & VIEWS ---
+        function showScreen(screen) {
+            const mainView = document.getElementById('main-menu-view');
+            const gameView = document.getElementById('game-view');
+
+            if (screen === 'main') {
+                isRunning = false;
+                isPaused = false;
+                mainView.classList.remove('hidden');
+                mainView.classList.add('flex');
+                gameView.classList.add('hidden');
+                gameView.classList.remove('flex');
+                updateHighScoreDisplays();
+            } else if (screen === 'game') {
+                mainView.classList.add('hidden');
+                mainView.classList.remove('flex');
+                gameView.classList.remove('hidden');
+                gameView.classList.add('flex');
+            }
+        }
+
+        function returnToMainHome() {
+            initAudio();
+            if (bgmInterval) { clearInterval(bgmInterval); bgmInterval = null; }
+            isRunning = false;
+            isPaused = false;
+            showScreen('main');
+        }
+
+        // Modal Toggles
+        const recordsModal = document.getElementById('records-modal');
+        const settingsModal = document.getElementById('settings-modal');
+
+        function openRecordsModal() {
+            initAudio();
+            renderRecordsTable();
+            recordsModal.classList.replace('hidden', 'flex');
+        }
+
+        function openSettingsModal() {
+            initAudio();
+            settingsModal.classList.replace('hidden', 'flex');
+        }
+
+        // --- KEYBOARD & TOUCH CONTROLS ---
+        document.addEventListener('keydown', (e) => {
+            const mainVisible = !document.getElementById('main-menu-view').classList.contains('hidden');
+            if (mainVisible) {
+                if (e.key === 'Enter') startGame();
+                return;
+            }
+
+            if (!isRunning || isGameOver) {
+                if (e.key === 'Enter' || e.key === ' ') startGame();
+                return;
+            }
+
+            if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
+                togglePause();
+                return;
+            }
+
+            if (isPaused) return;
+
+            switch (e.key) {
+                case 'ArrowLeft': case 'a': case 'A': moveLeft(); break;
+                case 'ArrowRight': case 'd': case 'D': moveRight(); break;
+                case 'ArrowDown': case 's': case 'S': softDrop(); break;
+                case 'ArrowUp': case 'w': case 'W': case 'z': case 'Z': rotatePiece(); break;
+                case ' ': e.preventDefault(); hardDrop(); break;
+                case 'c': case 'C': case 'Shift': holdCurrentPiece(); break;
+            }
+        });
+
+        function bindTouchBtn(id, action) {
+            const btn = document.getElementById(id);
+            if (!btn) return;
+            const handleAction = (e) => {
+                e.preventDefault();
+                initAudio();
+                if (!isRunning || isPaused) return;
+                action();
+            };
+            btn.addEventListener('touchstart', handleAction, { passive: false });
+            btn.addEventListener('click', handleAction);
+        }
+
+        bindTouchBtn('btn-touch-left', () => moveLeft());
+        bindTouchBtn('btn-touch-right', () => moveRight());
+        bindTouchBtn('btn-touch-down', () => softDrop());
+        bindTouchBtn('btn-touch-rotate', () => rotatePiece());
+        bindTouchBtn('btn-touch-harddrop', () => hardDrop());
+        bindTouchBtn('btn-touch-hold', () => holdCurrentPiece());
+
+        // NAME ENTRY MODAL LOGIC
+        const nameModal = document.getElementById('name-modal');
+        const nameInput = document.getElementById('player-name-input');
+
+        function openNameModal() {
+            initAudio();
+            nameInput.value = currentPlayerName;
+            nameModal.classList.replace('hidden', 'flex');
+            setTimeout(() => nameInput.focus(), 100);
+        }
+
+        function confirmNameAndStart() {
+            const val = nameInput.value.trim().toUpperCase();
+            currentPlayerName = val.length > 0 ? val : 'PLAYER 1';
+            localStorage.setItem('pixel_tetris_player_name', currentPlayerName);
+            nameModal.classList.replace('flex', 'hidden');
+            startGame();
+        }
+
+        // MAIN MENU BUTTONS
+        document.getElementById('menu-btn-start').addEventListener('click', () => openNameModal());
+        document.getElementById('confirm-start-btn').addEventListener('click', () => confirmNameAndStart());
+        document.getElementById('cancel-name-btn').addEventListener('click', () => nameModal.classList.replace('flex', 'hidden'));
+        nameInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') confirmNameAndStart();
+        });
+
+        document.getElementById('menu-btn-records').addEventListener('click', () => openRecordsModal());
+        document.getElementById('menu-btn-settings').addEventListener('click', () => openSettingsModal());
+
+        // GAME BUTTONS
+        document.getElementById('start-btn').addEventListener('click', () => {
+            if (isPaused) togglePause();
+            else startGame();
+        });
+        document.getElementById('pause-btn').addEventListener('click', () => togglePause());
+        document.getElementById('home-btn').addEventListener('click', () => returnToMainHome());
+        document.getElementById('overlay-home-btn').addEventListener('click', () => returnToMainHome());
+
+        // RECORDS MODAL BUTTONS
+        document.getElementById('close-records-btn').addEventListener('click', () => recordsModal.classList.replace('flex', 'hidden'));
+        document.getElementById('modal-records-ok-btn').addEventListener('click', () => recordsModal.classList.replace('flex', 'hidden'));
+        document.getElementById('clear-records-btn').addEventListener('click', () => {
+            if (confirm('플레이 기록을 정말 초기화하시겠습니까?')) {
+                recordsLog = [];
+                localStorage.removeItem('pixel_tetris_history');
+                renderRecordsTable();
+            }
+        });
+
+        // SETTINGS BINDINGS
+        const sfxToggleBtn = document.getElementById('setting-sfx-toggle');
+        const sfxVolSlider = document.getElementById('setting-sfx-vol');
+        const bgmToggleBtn = document.getElementById('setting-bgm-toggle');
+        const bgmVolSlider = document.getElementById('setting-bgm-vol');
+
+        sfxToggleBtn.addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            sfxToggleBtn.textContent = soundEnabled ? 'ON' : 'OFF';
+            sfxToggleBtn.className = soundEnabled 
+                ? 'px-3 py-1 bg-indigo-800 text-indigo-100 border border-indigo-400 text-xs pixel-btn font-pixel' 
+                : 'px-3 py-1 bg-slate-800 text-slate-400 border border-slate-600 text-xs pixel-btn font-pixel';
+        });
+
+        sfxVolSlider.addEventListener('input', (e) => {
+            sfxVolume = parseInt(e.target.value, 10) / 100;
+        });
+
+        bgmToggleBtn.addEventListener('click', () => {
+            toggleBGM(!bgmEnabled);
+            bgmToggleBtn.textContent = bgmEnabled ? 'ON' : 'OFF';
+            bgmToggleBtn.className = bgmEnabled 
+                ? 'px-3 py-1 bg-purple-900 text-purple-100 border border-purple-400 text-xs pixel-btn font-pixel' 
+                : 'px-3 py-1 bg-slate-800 text-slate-400 border border-slate-600 text-xs pixel-btn font-pixel';
+        });
+
+        bgmVolSlider.addEventListener('input', (e) => {
+            bgmVolume = parseInt(e.target.value, 10) / 100;
+        });
+
+        document.getElementById('close-settings-btn').addEventListener('click', () => settingsModal.classList.replace('flex', 'hidden'));
+        document.getElementById('modal-settings-ok-btn').addEventListener('click', () => settingsModal.classList.replace('flex', 'hidden'));
+
+        // INITIALIZE ANIMATION LOOP ON LOAD
+        window.onload = function() {
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
